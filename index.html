@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Directory - Khulna Part</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0b3c78;
+      --accent: #d9232e;
+      --bg: #f2f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header {
+      background: linear-gradient(135deg, var(--primary), #1557a8);
+      color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; }
+    .header-top h1 { margin: 0; font-size: 18px; }
+    .admin-toggle-btn {
+      background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.4);
+      padding: 6px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    }
+    .search-box { margin-top: 10px; }
+    .search-box input {
+      width: 100%; padding: 10px 14px; border-radius: 8px; border: none; font-size: 14px;
+      outline: none;
+    }
+    .stats-bar {
+      padding: 8px 16px; font-size: 13px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 12px; }
+    .admin-panel {
+      background: var(--card); border-radius: 10px; padding: 16px; margin: 12px 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-left: 4px solid var(--accent);
+    }
+    .admin-panel h3 { margin: 0 0 10px 0; font-size: 16px; color: var(--primary); }
+    .admin-panel input, .admin-panel button {
+      width: 100%; padding: 9px 12px; margin: 5px 0; border-radius: 6px; border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border: none !important; font-weight: 600; cursor: pointer; }
+    .btn-danger { background: var(--accent); color: #fff; border: none !important; font-weight: 600; cursor: pointer; }
+    .btn-secondary { background: #475569; color: #fff; border: none !important; cursor: pointer; }
+    .emp-card {
+      background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 10px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.06);
+    }
+    .emp-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .emp-name { font-size: 16px; font-weight: 700; color: var(--primary); margin: 0; }
+    .emp-id-badge {
+      background: #e2e8f0; color: #0f172a; padding: 3px 8px; border-radius: 6px;
+      font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .emp-desig { font-size: 13px; color: var(--muted); margin: 3px 0 8px 0; }
+    .emp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; margin-bottom: 10px; }
+    .emp-grid div span { color: var(--muted); font-size: 11px; display: block; }
+    .action-row { display: flex; gap: 8px; margin-top: 8px; }
+    .action-btn {
+      flex: 1; text-align: center; text-decoration: none; padding: 8px 6px; border-radius: 6px;
+      font-size: 13px; font-weight: 600; color: #fff;
+    }
+    .btn-call { background: #16a34a; }
+    .btn-sms { background: #2563eb; }
+    .btn-wa { background: #059669; }
+    .admin-card-actions { display: flex; gap: 8px; margin-top: 8px; border-top: 1px dashed #e2e8f0; padding-top: 8px; }
+    .admin-card-actions button { padding: 6px; font-size: 12px; margin: 0; }
+    .hidden { display: none !important; }
+    #statusBox { font-size: 13px; background: #eff6ff; padding: 8px; border-radius: 6px; margin-top: 8px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>Khulna Part Officer Directory</h1>
+    <button id="toggleAdminBtn" class="admin-toggle-btn">Admin</button>
+  </div>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="ID, Name, FT Code, FT Name, Branch বা Supervisor দিয়ে খুঁজুন..." />
+  </div>
+</header>
+
+<div class="container">
+  <!-- Admin Section -->
+  <div id="adminSection" class="admin-panel hidden">
+    <div id="loginBox">
+      <h3>Admin Login</h3>
+      <input type="email" id="adminEmail" placeholder="Admin Email" />
+      <input type="password" id="adminPass" placeholder="Password" />
+      <button id="loginBtn" class="btn-primary">Login</button>
+    </div>
+
+    <div id="adminControls" class="hidden">
+      <h3>Admin Control Panel (Real-time Sync)</h3>
+      <p style="font-size:13px; margin:4px 0;">Excel ফাইল (<code>khulna branch zone khulna part.xlsx</code>) আপলোড করুন:</p>
+      <input type="file" id="excelFileInput" accept=".xlsx,.xls" />
+      <button id="uploadExcelBtn" class="btn-primary" disabled>সব তথ্য Firestore-এ আপলোড করুন</button>
+
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer; font-weight:600; font-size:14px; color:#0b3c78;">+ নতুন Officer যোগ বা তথ্য সম্পাদনা করুন</summary>
+        <div style="margin-top:8px;">
+          <input type="text" id="f_id" placeholder="Employee ID (যেমন: 80023)" />
+          <input type="text" id="f_name" placeholder="Employee Name" />
+          <input type="text" id="f_desig" placeholder="Designation" />
+          <input type="text" id="f_ftCode" placeholder="FT Code (যেমন: F0896)" />
+          <input type="text" id="f_ftName" placeholder="FT Name" />
+          <input type="text" id="f_mobile" placeholder="Mobile Number (যেমন: 01716166255)" />
+          <input type="text" id="f_branch" placeholder="Branch Name" />
+          <input type="text" id="f_supervisor" placeholder="Zone Supervisor" />
+          <button id="saveSingleBtn" class="btn-primary">Save Officer</button>
+        </div>
+      </details>
+
+      <button id="logoutBtn" class="btn-secondary" style="margin-top:10px;">Logout</button>
+    </div>
+    <div id="statusBox" class="hidden"></div>
+  </div>
+
+  <div class="stats-bar">
+    <span id="countText">লোড হচ্ছে...</span>
+    <span id="liveBadge" style="color:#16a34a; font-weight:600;">● Live Sync</span>
+  </div>
+
+  <div id="employeeList"></div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDsoaTSC5WwjH1wSat9-udIMaNWvYSAMY4",
+    authDomain: "employee-information-khl-part.firebaseapp.com",
+    projectId: "employee-information-khl-part",
+    storageBucket: "employee-information-khl-part.firebasestorage.app",
+    messagingSenderId: "12337608930",
+    appId: "1:12337608930:web:4386d00f468d700b7106bb",
+    measurementId: "G-KJVVH8TTQS"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  let allEmployees = [];
+  let isAdmin = false;
+  let parsedExcelRows = [];
+
+  const adminSection = document.getElementById("adminSection");
+  const toggleAdminBtn = document.getElementById("toggleAdminBtn");
+  const loginBox = document.getElementById("loginBox");
+  const adminControls = document.getElementById("adminControls");
+  const statusBox = document.getElementById("statusBox");
+  const searchInput = document.getElementById("searchInput");
+  const employeeList = document.getElementById("employeeList");
+  const countText = document.getElementById("countText");
+
+  function showStatus(msg) {
+    statusBox.classList.remove("hidden");
+    statusBox.textContent = msg;
+  }
+
+  function formatBDPhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return { local: "", wa: "" };
+    if (digits.startsWith("880")) digits = "0" + digits.slice(3);
+    else if (digits.length === 10 && digits.startsWith("1")) digits = "0" + digits;
+    const wa = digits.startsWith("0") ? "88" + digits : digits;
+    return { local: digits, wa };
+  }
+
+  toggleAdminBtn.addEventListener("click", () => {
+    adminSection.classList.toggle("hidden");
+  });
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    const email = document.getElementById("adminEmail").value.trim();
+    const pass = document.getElementById("adminPass").value;
+    showStatus("লগইন হচ্ছে...");
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+      showStatus("Admin লগইন সফল হয়েছে।");
+    } catch (e) {
+      showStatus("লগইন ব্যর্থ: " + e.message);
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+  onAuthStateChanged(auth, (user) => {
+    isAdmin = !!user;
+    if (user) {
+      loginBox.classList.add("hidden");
+      adminControls.classList.remove("hidden");
+      toggleAdminBtn.textContent = "Admin ✓";
+    } else {
+      adminControls.classList.add("hidden");
+      loginBox.classList.remove("hidden");
+      toggleAdminBtn.textContent = "Admin";
+    }
+    renderList();
+  });
+
+  const q = query(collection(db, "employees"), orderBy("slNo", "asc"));
+  onSnapshot(q, (snapshot) => {
+    allEmployees = snapshot.docs.map((d) => ({ docId: d.id, ...d.data() }));
+    renderList();
+  }, (err) => {
+    countText.textContent = "ডেটা লোড ত্রুটি: " + err.message;
+  });
+
+  function renderList() {
+    const term = searchInput.value.trim().toLowerCase();
+    const filtered = allEmployees.filter((emp) => {
+      if (!term) return true;
+      const hay = [
+        emp.employeeId, emp.name, emp.designation,
+        emp.ftCode, emp.ftName, emp.branchName, emp.supervisorName, emp.mobile
+      ].join(" ").toLowerCase();
+      return hay.includes(term);
+    });
+
+    countText.textContent = `মোট দেখাচ্ছে: ${filtered.length} / ${allEmployees.length} জন`;
+    employeeList.innerHTML = "";
+
+    filtered.forEach((emp) => {
+      const phoneObj = formatBDPhone(emp.mobile);
+      const card = document.createElement("div");
+      card.className = "emp-card";
+      card.innerHTML = `
+        <div class="emp-header">
+          <div>
+            <h4 class="emp-name">${emp.name || ""}</h4>
+            <div class="emp-desig">${emp.designation || ""}</div>
+          </div>
+          <span class="emp-id-badge">ID: ${emp.employeeId || "-"}</span>
+        </div>
+        <div class="emp-grid">
+          <div><span>FT Code & Name</span><strong>${emp.ftCode || "-"}</strong> — ${emp.ftName || "-"}</div>
+          <div><span>Branch Name</span><strong>${emp.branchName || "-"}</strong></div>
+          <div><span>Zone Supervisor</span>${emp.supervisorName || "-"}</div>
+          <div><span>Mobile</span><strong>${phoneObj.local || "-"}</strong></div>
+        </div>
+        ${phoneObj.local ? `
+        <div class="action-row">
+          <a class="action-btn btn-call" href="tel:${phoneObj.local}">📞 Call</a>
+          <a class="action-btn btn-sms" href="sms:${phoneObj.local}">💬 SMS</a>
+          <a class="action-btn btn-wa" href="https://wa.me/${phoneObj.wa}" target="_blank">🟢 WhatsApp</a>
+        </div>` : ""}
+        ${isAdmin ? `
+        <div class="admin-card-actions">
+          <button class="btn-secondary edit-btn">Edit</button>
+          <button class="btn-danger del-btn">Delete</button>
+        </div>` : ""}
+      `;
+
+      if (isAdmin) {
+        card.querySelector(".edit-btn").addEventListener("click", () => {
+          document.getElementById("f_id").value = emp.employeeId || "";
+          document.getElementById("f_name").value = emp.name || "";
+          document.getElementById("f_desig").value = emp.designation || "";
+          document.getElementById("f_ftCode").value = emp.ftCode || "";
+          document.getElementById("f_ftName").value = emp.ftName || "";
+          document.getElementById("f_mobile").value = phoneObj.local || "";
+          document.getElementById("f_branch").value = emp.branchName || "";
+          document.getElementById("f_supervisor").value = emp.supervisorName || "";
+          adminSection.classList.remove("hidden");
+          adminSection.scrollIntoView({ behavior: "smooth" });
+        });
+
+        card.querySelector(".del-btn").addEventListener("click", async () => {
+          if (confirm(`${emp.name} (${emp.employeeId})-এর তথ্য মুছে ফেলবেন?`)) {
+            await deleteDoc(doc(db, "employees", emp.docId));
+            showStatus(`${emp.name}-এর তথ্য মুছে ফেলা হয়েছে।`);
+          }
+        });
+      }
+
+      employeeList.appendChild(card);
+    });
+  }
+
+  searchInput.addEventListener("input", renderList);
+
+  const excelInput = document.getElementById("excelFileInput");
+  const uploadExcelBtn = document.getElementById("uploadExcelBtn");
+
+  excelInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      parsedExcelRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+      showStatus(`ফাইল পড়া হয়েছে: ${file.name} (${parsedExcelRows.length} জন অফিসার পাওয়া গেছে)`);
+      uploadExcelBtn.disabled = parsedExcelRows.length === 0;
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  uploadExcelBtn.addEventListener("click", async () => {
+    if (!parsedExcelRows.length) return;
+    uploadExcelBtn.disabled = true;
+    let count = 0;
+
+    for (let i = 0; i < parsedExcelRows.length; i++) {
+      const r = parsedExcelRows[i];
+      const empId = String(r["ID"] || r["Employee ID"] || "").trim();
+      const name = String(r["EMPLOYEE NAME"] || r["Name"] || "").trim();
+      if (!empId && !name) continue;
+
+      const phoneObj = formatBDPhone(r["Mobile Number"] || r["Mobile"] || "");
+      const docId = empId ? empId.replace(/[\/\\]/g, "_") : `emp_${i + 1}`;
+
+      await setDoc(doc(db, "employees", docId), {
+        slNo: Number(r["SL NO."]) || (i + 1),
+        employeeId: empId,
+        name: name,
+        designation: String(r["Designation"] || "").trim(),
+        ftCode: String(r["FT Code"] || "").trim(),
+        ftName: String(r["FT Name"] || "").trim(),
+        mobile: phoneObj.local,
+        branchName: String(r["Branch Name"] || "").trim(),
+        supervisorName: String(r["Zone Supervisor "] || r["Zone Supervisor"] || "").trim(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      count++;
+      showStatus(`আপলোড হচ্ছে... ${count} / ${parsedExcelRows.length}`);
+    }
+
+    showStatus(`সফলভাবে ${count} জন অফিসারের তথ্য আপলোড হয়েছে! সবার অ্যাপে এখন এটি দেখা যাবে।`);
+    uploadExcelBtn.disabled = false;
+  });
+
+  document.getElementById("saveSingleBtn").addEventListener("click", async () => {
+    const empId = document.getElementById("f_id").value.trim();
+    const name = document.getElementById("f_name").value.trim();
+    if (!empId || !name) return alert("Employee ID এবং Name অবশ্যই দিতে হবে।");
+    const phoneObj = formatBDPhone(document.getElementById("f_mobile").value);
+
+    await setDoc(doc(db, "employees", empId), {
+      slNo: allEmployees.length + 1,
+      employeeId: empId,
+      name: name,
+      designation: document.getElementById("f_desig").value.trim(),
+      ftCode: document.getElementById("f_ftCode").value.trim(),
+      ftName: document.getElementById("f_ftName").value.trim(),
+      mobile: phoneObj.local,
+      branchName: document.getElementById("f_branch").value.trim(),
+      supervisorName: document.getElementById("f_supervisor").value.trim(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+
+    showStatus(`${name} (${empId})-এর তথ্য সেভ হয়েছে।`);
+  });
+</script>
+</body>
+</html>
